@@ -184,10 +184,13 @@ export function createLocalApi(directory, notifyRegistration = () => {}) {
     const token = request.headers.cookie?.match(/(?:^|;\s*)evening_pause_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     const previousHash = token && tokenHash(token);
     const user = previousHash && sql.session.get(previousHash, Date.now());
+    if ((path.startsWith('/api/practices/') || path === '/api/history' || path === '/api/metrics') && !user?.login) {
+      return json(response, { error: 'profile_required' }, 401);
+    }
 
     if (request.method === 'GET') {
       if (path === '/api/profile') return json(response, publicProfile(user));
-      if (path === '/api/history') return json(response, user ? sql.history.all(user.id).map(publicRun) : []);
+      if (path === '/api/history') return json(response, sql.history.all(user.id).map(publicRun));
       if (path === '/api/metrics') return json(response, sql.metrics.get());
     }
 
@@ -207,19 +210,14 @@ export function createLocalApi(directory, notifyRegistration = () => {}) {
           if (!concerns.has(data.concern)) return json(response, { error: 'invalid_input' }, 400);
           const result = transaction(() => {
             const existing = sql.runOwner.get(data.id);
-            if (existing && existing.user_id !== user?.id) return null;
-            const userId = user?.id ?? randomUUID();
-            if (!user) sql.addGuest.run(userId);
-            sql.start.run(data.id, userId, data.concern, time);
-            const run = sql.run.get(data.id, userId);
-            return { run, cookie: user ? null : issueSession(userId, previousHash) };
+            if (existing && existing.user_id !== user.id) return null;
+            sql.start.run(data.id, user.id, data.concern, time);
+            return sql.run.get(data.id, user.id);
           });
           if (!result) return json(response, { error: 'practice_conflict' }, 409);
-          if (result.cookie) response.setHeader('Set-Cookie', result.cookie);
-          return json(response, publicRun(result.run));
+          return json(response, publicRun(result));
         }
         if (data.helpful !== null && typeof data.helpful !== 'boolean') return json(response, { error: 'invalid_input' }, 400);
-        if (!user) return json(response, { error: 'session_required' }, 401);
         const helpful = data.helpful === null ? null : Number(data.helpful);
         sql.finish.run(time, helpful, data.id, user.id);
         const run = sql.run.get(data.id, user.id);

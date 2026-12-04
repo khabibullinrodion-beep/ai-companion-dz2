@@ -76,7 +76,7 @@ function createCloudStore({ url, publishableKey }) {
     return clientRequest;
   }
 
-  async function authenticatedClient() {
+  async function profileClient() {
     const db = await client();
     const { session } = result(await db.auth.getSession());
     if (!session) {
@@ -94,6 +94,13 @@ function createCloudStore({ url, publishableKey }) {
     return login ? { name: metadata.demo_profile_name ?? login, telegram: metadata.demo_profile_telegram ?? null, login } : null;
   }
 
+  async function authenticatedClient() {
+    const db = await client();
+    const { session } = result(await db.auth.getSession());
+    if (!profileFromUser(session?.user)) throw new Error('profile_required');
+    return db;
+  }
+
   return {
     label: 'Учебная версия · Supabase',
     metricSource: 'Все учебные прогоны в Supabase',
@@ -105,7 +112,7 @@ function createCloudStore({ url, publishableKey }) {
       return profileFromUser(session?.user);
     },
     async openProfile(action, login, password, { name, telegram }) {
-      const db = await authenticatedClient();
+      const db = await profileClient();
       const { session } = result(await db.auth.getSession());
       if (!session) throw new Error('session_required');
       const response = await fetch(`${url}/functions/v1/demo-profile`, {
@@ -135,15 +142,13 @@ function createCloudStore({ url, publishableKey }) {
       return result(await db.rpc('finish_practice', { run_id: id, was_helpful: helpful }));
     },
     async history() {
-      const db = await client();
-      const { session } = result(await db.auth.getSession());
-      if (!session) return [];
+      const db = await authenticatedClient();
       return result(await db.from('practice_runs')
         .select('id, concern, started_at, completed_at, helpful')
         .order('started_at', { ascending: false }).limit(100));
     },
     async metrics() {
-      const db = await client();
+      const db = await authenticatedClient();
       return result(await db.rpc('practice_demo_metrics'));
     },
   };

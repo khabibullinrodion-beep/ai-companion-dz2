@@ -1,4 +1,4 @@
-import { store } from './storage.js?v=cloud-profile';
+import { store } from './storage.js?v=required-profile';
 import { breathingSteps, dayOpening, eveningSteps } from './practices.js';
 
 const view = document.querySelector('#view');
@@ -28,6 +28,7 @@ let step = 0;
 let run;
 let startAttempt;
 let saving = false;
+let practiceNotice = '';
 
 document.querySelector('#storage-label').textContent = store.label;
 
@@ -284,7 +285,7 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
       save(form, async () => {
         await store.signOut();
         resetPractice();
-        if (page === 'profile') renderProfile(null, 'Ты вышел из профиля.');
+        if (page === 'profile') await navigate(true, 'Ты вышел из профиля.');
       }, 'Не удалось выйти из профиля. Попробуй ещё раз.');
     });
     return;
@@ -341,9 +342,10 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
     const submit = event.submitter ?? form.querySelector('button[type="submit"]');
     const action = registering ? 'register' : 'login';
     save(form, async () => {
-      const profile = await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
-      if (action === 'login') resetPractice();
-      if (page === 'profile') renderProfile(profile, action === 'register' ? 'Профиль создан.' : 'Вход выполнен.');
+      await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
+      resetPractice();
+      practiceNotice = action === 'register' ? 'Профиль создан.' : 'Вход выполнен.';
+      location.hash = '#practice';
     }, cause => profileErrors[cause.profileCode] ?? 'Не удалось открыть профиль. Попробуй ещё раз.', submit);
   });
 }
@@ -387,30 +389,47 @@ function metricsContent(counts) {
     </section>`;
 }
 
-async function navigate(focus = true) {
+async function navigate(focus = true, message = '') {
   const route = location.hash.slice(1);
-  page = ['history', 'metrics', 'profile'].includes(route) ? route : 'practice';
   const request = ++revision;
+  const protectedLinks = [...nav].filter(link => link.dataset.page !== 'profile');
+  let profile;
+  try {
+    profile = await store.profile?.();
+  } catch {
+    if (request !== revision) return;
+    protectedLinks.forEach(link => { link.hidden = true; });
+    stopPracticeAudio();
+    show(`<section class="panel narrow">${heading('Профиль')}<p role="alert" class="error">Не удалось загрузить профиль.</p>
+      <div class="actions"><button type="button" class="button secondary">Повторить</button></div></section>`, focus);
+    view.querySelector('button').addEventListener('click', () => navigate());
+    return;
+  }
+  if (request !== revision) return;
+  page = !profile || route === 'profile' ? 'profile' : ['history', 'metrics'].includes(route) ? route : 'practice';
+  if (!profile && route !== 'profile') history.replaceState(null, '', '#profile');
+  protectedLinks.forEach(link => { link.hidden = !profile; });
+  document.querySelector('.brand').href = profile ? '#practice' : '#profile';
   nav.forEach(link => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  if (page === 'practice') return renderPractice(focus);
-  stopPracticeAudio();
-  if (page === 'profile') {
-    const header = `<section class="panel narrow">${heading('Профиль')}`;
-    if (!store.profile) return show(`${header}<p>Вход в профиль доступен в облачной версии.</p></section>`, focus);
-    show(`${header}<p role="status" class="muted">Открываем профиль…</p></section>`, focus, true);
-    try {
-      const profile = await store.profile();
-      if (request === revision) renderProfile(profile);
-    } catch {
-      if (request !== revision) return;
-      show(`${header}<p role="alert" class="error">Не удалось загрузить профиль.</p>
-        <div class="actions"><button type="button" class="button secondary">Повторить</button></div></section>`, focus);
-      view.querySelector('button').addEventListener('click', () => navigate());
+  if (page === 'practice') {
+    renderPractice(focus);
+    if (practiceNotice) {
+      const notice = document.createElement('p');
+      notice.id = 'profile-notice';
+      notice.setAttribute('role', 'status');
+      notice.textContent = practiceNotice;
+      view.prepend(notice);
+      practiceNotice = '';
     }
     return;
+  }
+  stopPracticeAudio();
+  if (page === 'profile') {
+    if (!store.profile) return show(`<section class="panel narrow">${heading('Профиль')}<p>Для входа запусти версию приложения с подключённой базой данных.</p></section>`, focus);
+    return renderProfile(profile, message);
   }
   const history = page === 'history';
   const title = history ? 'История практик' : 'Метрики сценария';

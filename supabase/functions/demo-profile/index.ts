@@ -67,6 +67,9 @@ Deno.serve(async (request) => {
     const email = await internalEmail(name);
     if (action === 'register') {
       if (!actor.is_anonymous) return reply({ error: 'profile_exists' }, 409);
+      const { data: taken, error: lookupError } = await admin.rpc('demo_profile_alias_taken', { p_alias: email });
+      if (lookupError) return reply({ error: 'unavailable' }, 503);
+      if (taken) return reply({ error: 'nickname_taken' }, 409);
       const { error } = await admin.auth.admin.updateUserById(actor.id, {
         email, password, email_confirm: true, app_metadata: { demo_nickname: name },
       });
@@ -75,6 +78,8 @@ Deno.serve(async (request) => {
           return reply({ error: 'nickname_taken' }, 409);
         }
         if (error.code === 'weak_password' || error.code === 'validation_failed') return reply({ error: 'invalid_input' }, 400);
+        const { data: claimed } = await admin.rpc('demo_profile_alias_taken', { p_alias: email });
+        if (claimed) return reply({ error: 'nickname_taken' }, 409);
         return reply({ error: 'unavailable' }, 503);
       }
     }

@@ -163,6 +163,7 @@ function renderStep(focus) {
     <p class="eyebrow">Шаг ${step + 1} из ${steps.length}</p>
     ${heading(title)}
     <div class="steps" aria-hidden="true">${progress}</div>
+    ${run.concern === 'breathing' ? '<div class="breathing-visual" aria-hidden="true"><div class="orb"></div></div>' : ''}
     <p class="instruction">${text}</p>
     <div class="audio-controls">
       <button type="button" id="voice-toggle" class="button secondary">${narration.playLabel}</button>
@@ -291,8 +292,13 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
     return;
   }
 
-  show(`<section class="panel narrow">
-    ${heading('Профиль')}
+  show(`<div class="start-layout auth-layout">
+    <div class="intro auth-intro">
+      <div class="orb" aria-hidden="true"></div>
+      <p>Короткие практики перед сном</p>
+    </div>
+    <section class="panel auth-panel">
+    ${heading(registering ? 'Создай профиль' : 'Войди в профиль', 'flow-title')}
     <p id="profile-notice" role="status" ${message ? '' : 'hidden'}></p>
     <p class="muted">${store.profileStorage}</p>
     <form id="profile-form" novalidate>
@@ -316,7 +322,7 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
       </div>
       <p class="error" role="alert" hidden></p>
     </form>
-  </section>`);
+  </section></div>`);
   view.querySelector('#profile-notice').textContent = message;
   const form = view.querySelector('form');
   form.elements.nickname.value = savedLogin;

@@ -431,14 +431,14 @@ async function navigate(focus = true, message = '') {
     if (!store.profile) return show(`<section class="panel narrow">${heading('Профиль')}<p>Для входа запусти версию приложения с подключённой базой данных.</p></section>`, focus);
     return renderProfile(profile, message);
   }
-  const history = page === 'history';
-  const title = history ? 'История практик' : 'Метрики сценария';
+  const isHistory = page === 'history';
+  const title = isHistory ? 'История практик' : 'Метрики сценария';
   const header = `<div class="subheading">${heading(title)}</div>`;
   show(`${header}<p role="status" class="muted">Загружаем записи…</p>`, focus, true);
   try {
-    const data = await (history ? store.history() : store.metrics());
+    const data = await (isHistory ? store.history() : store.metrics());
     if (request !== revision) return;
-    const content = history ? `<section class="panel">${historyContent(data)}</section>` : metricsContent(data);
+    const content = isHistory ? `<section class="panel">${historyContent(data)}</section>` : metricsContent(data);
     show(`${header}${content}`, document.activeElement === view.querySelector('h1'));
   } catch {
     if (request !== revision) return;

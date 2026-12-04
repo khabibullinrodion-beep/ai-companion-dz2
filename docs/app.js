@@ -2,6 +2,7 @@ import { store } from './storage.js';
 
 const view = document.querySelector('#view');
 const nav = document.querySelectorAll('nav a');
+const practiceMusic = document.querySelector('#practice-music');
 const concerns = {
   thoughts: 'Мысли крутятся по кругу',
   day: 'Трудно переключиться после дня',
@@ -48,6 +49,34 @@ function error(message, form) {
 
 function choice(name, value, label) {
   return `<label class="choice"><input type="radio" name="${name}" value="${value}"><span>${label}</span></label>`;
+}
+
+function updateMusicButton() {
+  const button = view.querySelector('#music-toggle');
+  if (button) button.textContent = practiceMusic.paused ? 'Включить музыку' : 'Поставить музыку на паузу';
+}
+
+async function toggleMusic() {
+  const status = view.querySelector('#music-status');
+  status.textContent = '';
+  if (!practiceMusic.paused) {
+    practiceMusic.pause();
+    return;
+  }
+  if (practiceMusic.error) practiceMusic.load();
+  try {
+    await practiceMusic.play();
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    const currentStatus = view.querySelector('#music-status');
+    if (currentStatus) currentStatus.textContent = 'Музыка не загрузилась. Можно повторить попытку.';
+  }
+  updateMusicButton();
+}
+
+function stopMusic() {
+  practiceMusic.pause();
+  if (practiceMusic.currentTime > 0) practiceMusic.currentTime = 0;
 }
 
 async function save(form, submit, failure) {
@@ -128,11 +157,17 @@ function renderStep(focus) {
     ${heading(title)}
     <div class="steps" aria-hidden="true">${progress}</div>
     <p class="instruction">${text}</p>
+    <div class="music-control">
+      <button type="button" id="music-toggle" class="button secondary">Включить музыку</button>
+      <span id="music-status" role="status" class="muted"></span>
+    </div>
     <div class="actions">
       <button type="button" id="next-step" class="button primary">${step + 1 === steps.length ? 'Перейти к оценке' : 'Дальше'}</button>
       ${step > 0 ? '<button type="button" id="previous-step" class="button secondary">Назад</button>' : ''}
     </div>
   </section>`, focus);
+  updateMusicButton();
+  view.querySelector('#music-toggle').addEventListener('click', toggleMusic);
   view.querySelector('#next-step').addEventListener('click', () => {
     if (step + 1 === steps.length) phase = 'rating';
     else step++;
@@ -173,6 +208,7 @@ function renderRating(focus) {
 }
 
 function renderPractice(focus = true) {
+  if (phase !== 'step') stopMusic();
   switch (phase) {
     case 'step': return renderStep(focus);
     case 'rating': return renderRating(focus);
@@ -242,6 +278,7 @@ async function navigate(focus = true) {
     else link.removeAttribute('aria-current');
   });
   if (page === 'practice') return renderPractice(focus);
+  stopMusic();
   const history = page === 'history';
   const title = history ? 'История практик' : 'Метрики сценария';
   const header = `<div class="subheading">${heading(title)}</div>`;
@@ -259,5 +296,7 @@ async function navigate(focus = true) {
   }
 }
 
+for (const event of ['play', 'pause', 'ended']) practiceMusic.addEventListener(event, updateMusicButton);
+window.addEventListener('pagehide', stopMusic);
 window.addEventListener('hashchange', () => navigate());
 navigate(false);

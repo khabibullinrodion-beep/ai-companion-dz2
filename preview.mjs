@@ -8,6 +8,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
   ['/storage.js', ['storage.js', 'text/javascript']],
   ['/config.js', ['config.js', 'text/javascript']],
+  ['/audio/evening-music.mp3', ['audio/evening-music.mp3', 'audio/mpeg']],
 ]);
 
 const server = createServer(async (request, response) => {
@@ -20,7 +21,8 @@ const server = createServer(async (request, response) => {
   const [filename, type] = asset;
   try {
     const contents = await readFile(new URL(`./docs/${filename}`, import.meta.url));
-    response.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' });
+    const contentType = type === 'audio/mpeg' ? type : `${type}; charset=utf-8`;
+    response.writeHead(200, { 'Content-Type': contentType, 'Content-Length': contents.length, 'Cache-Control': 'no-store' });
     response.end(contents);
   } catch {
     response.writeHead(500).end('Unable to serve this file');

@@ -88,22 +88,30 @@ function createCloudStore({ url, publishableKey }) {
     return db;
   }
 
+  function profileFromUser(user) {
+    const metadata = user?.app_metadata;
+    const login = metadata?.demo_nickname;
+    return login ? { name: metadata.demo_profile_name ?? login, telegram: metadata.demo_profile_telegram ?? null, login } : null;
+  }
+
   return {
     label: 'Учебная версия · Supabase',
     metricSource: 'Все учебные прогоны в Supabase',
+    profileStorage: 'Данные профиля и история практик хранятся в Supabase.',
+    passwordByteLimit: 72,
     async profile() {
       const db = await client();
       const { session } = result(await db.auth.getSession());
-      return session?.user.app_metadata.demo_nickname ?? null;
+      return profileFromUser(session?.user);
     },
-    async openProfile(action, nickname, password) {
+    async openProfile(action, login, password, { name, telegram }) {
       const db = await authenticatedClient();
       const { session } = result(await db.auth.getSession());
       if (!session) throw new Error('session_required');
       const response = await fetch(`${url}/functions/v1/demo-profile`, {
         method: 'POST',
         headers: { apikey: publishableKey, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, nickname, password }),
+        body: JSON.stringify({ action, nickname: login, password, name, telegram }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -112,7 +120,7 @@ function createCloudStore({ url, publishableKey }) {
         throw error;
       }
       const { user } = result(await db.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }));
-      return user.app_metadata.demo_nickname;
+      return profileFromUser(user);
     },
     async signOut() {
       const db = await client();
@@ -157,9 +165,10 @@ function createDesktopStore() {
   }
 
   return {
-    localAccounts: true,
     label: 'Локальная версия · база на этом ПК',
     metricSource: 'Учебные прогоны на этом ПК',
+    profileStorage: 'Данные профиля и история практик хранятся на этом ПК.',
+    passwordByteLimit: 128,
     profile: () => request('profile'),
     openProfile: (action, login, password, { name, telegram }) => request('profile', { action, login, password, name, telegram }),
     signOut: () => request('logout', {}),

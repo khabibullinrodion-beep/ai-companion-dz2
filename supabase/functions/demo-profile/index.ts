@@ -9,6 +9,7 @@ const aliasSecret = Deno.env.get('DEMO_PROFILE_ALIAS_SECRET')!;
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
 const website = 'https://khabibullinrodion-beep.github.io';
 const nicknamePattern = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,24}$/u;
+const telegramPattern = /^[a-z][a-z0-9_]{2,31}$/i;
 const encoder = new TextEncoder();
 
 async function internalEmail(nickname: string) {
@@ -29,7 +30,7 @@ async function notifyRegistration(webhook: string, key: string, userId: string) 
   const body = JSON.stringify({
     key,
     event_id: eventId,
-    data: { text: 'В «Вечерней паузе» зарегистрирован новый учебный профиль.' },
+    data: { text: 'В «Вечерней паузе» зарегистрирован новый профиль.' },
   });
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -85,17 +86,25 @@ Deno.serve(async (request) => {
   let action: unknown;
   let nickname: unknown;
   let password: unknown;
+  let name: unknown;
+  let telegram: unknown;
   try {
     const text = await request.text();
     if (text.length > 2048) return reply({ error: 'invalid_input' }, 400);
-    ({ action, nickname, password } = JSON.parse(text));
+    ({ action, nickname, password, name, telegram } = JSON.parse(text));
   } catch {
     return reply({ error: 'invalid_input' }, 400);
   }
-  const name = typeof nickname === 'string' ? nickname.normalize('NFKC').trim() : '';
-  if ((action !== 'register' && action !== 'login') || !nicknamePattern.test(name) ||
+  const login = typeof nickname === 'string' ? nickname.normalize('NFKC').trim() : '';
+  if ((action !== 'register' && action !== 'login') || !nicknamePattern.test(login) ||
       typeof password !== 'string' || password.length < 10 || encoder.encode(password).length > 72) {
     return reply({ error: 'invalid_input' }, 400);
+  }
+  const displayName = typeof name === 'string' ? name.normalize('NFKC').trim() : '';
+  const telegramHandle = typeof telegram === 'string' ? telegram.normalize('NFKC').trim().replace(/^@/, '') : '';
+  if (action === 'register') {
+    if (!displayName || displayName.length > 80 || /\p{C}/u.test(displayName)) return reply({ error: 'invalid_name' }, 400);
+    if (!telegramPattern.test(telegramHandle)) return reply({ error: 'invalid_telegram' }, 400);
   }
 
   const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
@@ -113,14 +122,15 @@ Deno.serve(async (request) => {
     if (limitError) return reply({ error: 'unavailable' }, 503);
     if (!canProceed) return reply({ error: 'rate_limit' }, 429);
 
-    const email = await internalEmail(name);
+    const email = await internalEmail(login);
     if (action === 'register') {
       if (!actor.is_anonymous) return reply({ error: 'profile_exists' }, 409);
       const { data: taken, error: lookupError } = await admin.rpc('demo_profile_alias_taken', { p_alias: email });
       if (lookupError) return reply({ error: 'unavailable' }, 503);
       if (taken) return reply({ error: 'nickname_taken' }, 409);
       const { error } = await admin.auth.admin.updateUserById(actor.id, {
-        email, password, email_confirm: true, app_metadata: { demo_nickname: name },
+        email, password, email_confirm: true,
+        app_metadata: { demo_nickname: login, demo_profile_name: displayName, demo_profile_telegram: telegramHandle },
       });
       if (error) {
         if (error.code === 'email_exists' || error.code === 'user_already_exists' || error.code === 'identity_already_exists') {

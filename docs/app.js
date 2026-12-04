@@ -1,4 +1,4 @@
-import { store } from './storage.js?v=desktop';
+import { store } from './storage.js?v=cloud-profile';
 import { breathingSteps, dayOpening, eveningSteps } from './practices.js';
 
 const view = document.querySelector('#view');
@@ -243,21 +243,14 @@ function renderPractice(focus = true) {
 }
 
 const profileErrors = {
-  invalid_input: 'Проверь псевдоним и пароль. Для пароля нужны хотя бы 10 символов.',
-  invalid_credentials: 'Псевдоним или пароль не подошёл. Проверь данные и попробуй снова.',
-  nickname_taken: 'Этот псевдоним уже занят. Выбери другой или войди.',
-  profile_exists: 'Профиль уже создан. Обнови страницу или войди с выбранными данными.',
-  profile_created_login_needed: 'Профиль создан. Нажми «Войти» с тем же псевдонимом и паролем.',
-  rate_limit: 'Слишком много попыток. Подожди немного и попробуй снова.',
-};
-const localProfileErrors = {
-  ...profileErrors,
   invalid_input: 'Проверь логин и пароль. Для пароля нужны хотя бы 10 символов.',
   invalid_credentials: 'Логин или пароль не подошёл. Проверь данные и попробуй снова.',
   nickname_taken: 'Этот логин уже занят. Выбери другой или войди.',
   profile_exists: 'Профиль уже создан. Обнови страницу или войди со своим логином.',
+  profile_created_login_needed: 'Профиль создан. Выбери «Войти в свой профиль» и введи свой логин и пароль.',
   invalid_name: 'Укажи имя длиной до 80 символов.',
   invalid_telegram: 'Укажи имя пользователя в Telegram, например @primer.',
+  rate_limit: 'Слишком много попыток. Подожди немного и попробуй снова.',
 };
 
 function resetPractice() {
@@ -267,27 +260,23 @@ function resetPractice() {
   startAttempt = undefined;
 }
 
-function renderProfile(profile, message = '', registering = Boolean(store.localAccounts), savedLogin = '') {
-  const local = store.localAccounts;
-  const localRegistration = local && registering;
-  const title = local ? 'Профиль' : 'Учебный профиль';
+function renderProfile(profile, message = '', registering = true, savedLogin = '') {
   if (profile) {
     show(`<section class="panel narrow">
-      ${heading(title)}
+      ${heading('Профиль')}
       <p id="profile-notice" role="status" ${message ? '' : 'hidden'}></p>
-      ${local ? '<p>Имя: <strong id="profile-name"></strong></p><p>Логин: <span id="profile-login"></span></p><p>Telegram: <span id="profile-telegram"></span></p>'
-        : '<p>Ты вошёл под псевдонимом <strong id="profile-name"></strong>.</p>'}
+      <p>Имя: <strong id="profile-name"></strong></p>
+      <p>Логин: <span id="profile-login"></span></p>
+      ${profile.telegram ? '<p>Telegram: <span id="profile-telegram"></span></p>' : ''}
       <div class="actions"><a href="#history" class="button primary">Открыть свою историю</a></div>
       <form id="signout-form">
         <div class="actions"><button type="submit" class="button secondary">Выйти из профиля</button></div>
         <p class="error" role="alert" hidden></p>
       </form>
     </section>`);
-    view.querySelector('#profile-name').textContent = local ? profile.name : profile;
-    if (local) {
-      view.querySelector('#profile-login').textContent = profile.login;
-      view.querySelector('#profile-telegram').textContent = `@${profile.telegram}`;
-    }
+    view.querySelector('#profile-name').textContent = profile.name;
+    view.querySelector('#profile-login').textContent = profile.login;
+    if (profile.telegram) view.querySelector('#profile-telegram').textContent = `@${profile.telegram}`;
     view.querySelector('#profile-notice').textContent = message;
     const form = view.querySelector('form');
     form.addEventListener('submit', event => {
@@ -302,32 +291,27 @@ function renderProfile(profile, message = '', registering = Boolean(store.localA
   }
 
   show(`<section class="panel narrow">
-    ${heading(title)}
+    ${heading('Профиль')}
     <p id="profile-notice" role="status" ${message ? '' : 'hidden'}></p>
-    <p class="muted">${local ? 'Данные профиля и история практик хранятся на этом ПК.' : 'Придумай псевдоним и новый пароль специально для этой демонстрации.'}</p>
+    <p class="muted">${store.profileStorage}</p>
     <form id="profile-form" novalidate>
       <div class="profile-fields">
-        ${localRegistration ? `
+        ${registering ? `
           <label for="profile-display-name">Имя</label>
           <input id="profile-display-name" name="name" autocomplete="given-name" maxlength="80" required>
           <label for="profile-telegram">Твой Telegram</label>
           <input id="profile-telegram" name="telegram" placeholder="@username" autocomplete="off" autocapitalize="none" maxlength="33" required>
         ` : ''}
-        <label for="profile-nickname">${localRegistration ? 'Придумай логин' : local ? 'Логин' : 'Псевдоним'}</label>
+        <label for="profile-nickname">${registering ? 'Придумай логин' : 'Логин'}</label>
         <input id="profile-nickname" name="nickname" autocomplete="username" maxlength="24" aria-describedby="nickname-hint" required>
         <small id="nickname-hint" class="muted">От 3 до 24 символов. Буквы, цифры, дефис или подчёркивание.</small>
-        <label for="profile-password">${localRegistration ? 'Придумай пароль' : 'Пароль'}</label>
-        <input id="profile-password" name="password" type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" maxlength="${local ? 128 : 72}" aria-describedby="password-hint" required>
+        <label for="profile-password">${registering ? 'Придумай пароль' : 'Пароль'}</label>
+        <input id="profile-password" name="password" type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" maxlength="${store.passwordByteLimit}" aria-describedby="password-hint" required>
         <small id="password-hint" class="muted">От 10 символов.</small>
       </div>
       <div class="actions">
-        ${local ? `
-          <button type="submit" name="action" value="${registering ? 'register' : 'login'}" class="button primary">${registering ? 'Создать профиль' : 'Войти'}</button>
-          <button type="button" id="profile-mode" class="button secondary">${registering ? 'Войти в свой профиль' : 'Зарегистрироваться'}</button>
-        ` : `
-          <button type="submit" name="action" value="register" class="button primary">Создать профиль</button>
-          <button type="submit" name="action" value="login" class="button secondary">Войти</button>
-        `}
+        <button type="submit" class="button primary">${registering ? 'Создать профиль' : 'Войти'}</button>
+        <button type="button" id="profile-mode" class="button secondary">${registering ? 'Войти в свой профиль' : 'Зарегистрироваться'}</button>
       </div>
       <p class="error" role="alert" hidden></p>
     </form>
@@ -335,11 +319,9 @@ function renderProfile(profile, message = '', registering = Boolean(store.localA
   view.querySelector('#profile-notice').textContent = message;
   const form = view.querySelector('form');
   form.elements.nickname.value = savedLogin;
-  if (local) {
-    view.querySelector('#profile-mode').addEventListener('click', () => {
-      if (!saving) renderProfile(null, '', !registering, form.elements.nickname.value);
-    });
-  }
+  view.querySelector('#profile-mode').addEventListener('click', () => {
+    if (!saving) renderProfile(null, '', !registering, form.elements.nickname.value);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
@@ -347,22 +329,22 @@ function renderProfile(profile, message = '', registering = Boolean(store.localA
     const nickname = fields.get('nickname').normalize('NFKC').trim();
     const password = fields.get('password');
     if (!/^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,24}$/u.test(nickname)) {
-      error(`Введи ${local ? 'логин' : 'псевдоним'} от 3 до 24 символов. Подойдут буквы, цифры, дефис и подчёркивание.`, form);
+      error('Введи логин от 3 до 24 символов. Подойдут буквы, цифры, дефис и подчёркивание.', form);
       form.elements.nickname.focus();
       return;
     }
-    if (password.length < 10 || new TextEncoder().encode(password).length > (local ? 128 : 72)) {
+    if (password.length < 10 || new TextEncoder().encode(password).length > store.passwordByteLimit) {
       error('Введи пароль от 10 символов. Если используешь кириллицу, попробуй составить более короткий пароль.', form);
       form.elements.password.focus();
       return;
     }
     const submit = event.submitter ?? form.querySelector('button[type="submit"]');
-    const action = submit.value;
+    const action = registering ? 'register' : 'login';
     save(form, async () => {
       const profile = await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
       if (action === 'login') resetPractice();
       if (page === 'profile') renderProfile(profile, action === 'register' ? 'Профиль создан.' : 'Вход выполнен.');
-    }, cause => (local ? localProfileErrors : profileErrors)[cause.profileCode] ?? 'Не удалось открыть профиль. Попробуй ещё раз.', submit);
+    }, cause => profileErrors[cause.profileCode] ?? 'Не удалось открыть профиль. Попробуй ещё раз.', submit);
   });
 }
 
@@ -416,7 +398,7 @@ async function navigate(focus = true) {
   if (page === 'practice') return renderPractice(focus);
   stopPracticeAudio();
   if (page === 'profile') {
-    const header = `<section class="panel narrow">${heading(store.localAccounts ? 'Профиль' : 'Учебный профиль')}`;
+    const header = `<section class="panel narrow">${heading('Профиль')}`;
     if (!store.profile) return show(`${header}<p>Вход в профиль доступен в облачной версии.</p></section>`, focus);
     show(`${header}<p role="status" class="muted">Открываем профиль…</p></section>`, focus, true);
     try {

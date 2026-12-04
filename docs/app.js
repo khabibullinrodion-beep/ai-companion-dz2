@@ -2,11 +2,20 @@ import { store } from './storage.js';
 
 const view = document.querySelector('#view');
 const nav = document.querySelectorAll('nav a');
-const concerns = { thoughts: 'Мысли крутятся по кругу', day: 'Трудно переключиться после дня' };
-const steps = [
+const concerns = {
+  thoughts: 'Мысли крутятся по кругу',
+  day: 'Трудно переключиться после дня',
+  breathing: 'Спокойное дыхание',
+};
+const eveningSteps = [
   ['Заметь', 'Устройся удобно. Отметь про себя, что занимает внимание прямо сейчас. Можно сказать себе: «Сейчас я замечаю эту мысль». Можно просто заметить её и идти дальше.'],
   ['Переключись', 'Выбери что-то спокойное рядом: мягкость одеяла, ощущение опоры или тихий звук. Побудь с этим ощущением столько, сколько захочешь.'],
   ['Оставь до завтра', 'Если мысль возвращается, попробуй назвать её одним словом и отложить до завтра. Ещё раз обрати внимание на выбранное ощущение и заверши паузу, когда будешь готов.'],
+];
+const breathingSteps = [
+  ['Устройся удобно', 'Сядь или ляг так, чтобы было удобно. Расслабь плечи и начни с нескольких обычных вдохов и выдохов.'],
+  ['Спокойное дыхание', 'Дыши мягко, в привычном для тебя ритме. Можно мысленно считать на вдохе и выдохе, если это удобно. Дыши свободно, без задержек и усилий. При дискомфорте или головокружении остановись и вернись к обычному дыханию.'],
+  ['Заверши в своём темпе', 'Обрати внимание на то, как ты себя сейчас чувствуешь. Когда будешь готов, заверши упражнение.'],
 ];
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const percentFormat = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
@@ -72,11 +81,11 @@ function renderChoose(focus) {
     <section class="intro">
       <div class="orb" aria-hidden="true"></div>
       ${heading('Вечерняя пауза', '')}
-      <p>Короткая практика перед сном, когда сложно оставить мысли о прошедшем дне.</p>
+      <p>Короткие практики перед сном для тех вечеров, когда трудно переключиться.</p>
     </section>
     <section class="panel start-panel" aria-labelledby="choose-title">
       <p class="eyebrow">2–3 минуты · в своём темпе</p>
-      <h2 id="choose-title">Что сейчас мешает уснуть?</h2>
+      <h2 id="choose-title">Что тебе сейчас нужно?</h2>
       <form id="start-form">
         <fieldset><legend>Выбери один вариант</legend><div class="choices">
           ${Object.entries(concerns).map(([value, label]) => choice('concern', value, label)).join('')}
@@ -93,7 +102,7 @@ function renderChoose(focus) {
     if (saving) return;
     const concern = new FormData(form).get('concern');
     if (!Object.hasOwn(concerns, concern)) {
-      error('Выбери, что сейчас мешает уснуть.', form);
+      error('Выбери вариант, чтобы начать практику.', form);
       form.querySelector('input').focus();
       return;
     }
@@ -108,6 +117,7 @@ function renderChoose(focus) {
 }
 
 function renderStep(focus) {
+  const steps = run.concern === 'breathing' ? breathingSteps : eveningSteps;
   const [title, instruction] = steps[step];
   const text = step === 0 && run.concern === 'day'
     ? 'Устройся удобно. Выбери один момент прошедшего дня, к которому сейчас возвращается внимание. Заметь его и дай себе немного времени переключиться.'

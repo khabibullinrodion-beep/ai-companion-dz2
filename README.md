@@ -6,7 +6,9 @@
 
 ## Сценарий
 
-Выбрать, что мешает уснуть → пройти три шага → оценить полезность или пропустить оценку → сохранить результат → открыть историю. Для преподавателя предусмотрена панель `#metrics`.
+Выбрать вечернюю паузу по ситуации или практику «Спокойное дыхание» → пройти три шага → оценить полезность или пропустить оценку → сохранить результат → открыть историю. Для преподавателя предусмотрена панель `#metrics`.
+
+«Спокойное дыхание» проходит в своём темпе. Подсказки адаптированы из материала [NHS о дыхательных упражнениях](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/).
 
 ## Как открыть локально
 
@@ -64,7 +66,7 @@ SQL-миграция проверена на локальном PostgreSQL (PGli
 
 ## Публикация
 
-В Supabase включить анонимный вход и применить [`001_practice.sql`](supabase/migrations/001_practice.sql). В [`docs/config.js`](docs/config.js) указать URL проекта и `publishable`-ключ. В настройках GitHub Pages указать публикацию из ветки `main`, папка `/docs`.
+В Supabase включить анонимный вход и применить по порядку [`001_practice.sql`](supabase/migrations/001_practice.sql) и [`002_breathing.sql`](supabase/migrations/002_breathing.sql). В [`docs/config.js`](docs/config.js) указать URL проекта и `publishable`-ключ. В настройках GitHub Pages указать публикацию из ветки `main`, папка `/docs`.
 
 ## Вклад и роль ИИ
 

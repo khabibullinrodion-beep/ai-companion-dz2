@@ -8,7 +8,7 @@
 
 ## Как открыть локально
 
-Запустить из каталога `mvp` команду `node preview.mjs` и открыть [приложение](http://127.0.0.1:4173/). Эта сборка использует проект Supabase из `site/config.js`. Если оставить URL и ключ пустыми, приложение запустится автономно с хранилищем браузера.
+Запустить из каталога `mvp` команду `node preview.mjs` и открыть [приложение](http://127.0.0.1:4173/). Эта сборка использует проект Supabase из `docs/config.js`. Если оставить URL и ключ пустыми, приложение запустится автономно с хранилищем браузера.
 
 ## Как устроены данные
 
@@ -55,7 +55,7 @@ SQL-миграция проверена на локальном PostgreSQL (PGli
 
 ## Публикация
 
-В Supabase включить анонимный вход и применить [`001_practice.sql`](supabase/migrations/001_practice.sql). В [`site/config.js`](site/config.js) указать URL проекта и `publishable`-ключ. В настройках Pages выбрать GitHub Actions. Workflow публикует каталог `site/`.
+В Supabase включить анонимный вход и применить [`001_practice.sql`](supabase/migrations/001_practice.sql). В [`docs/config.js`](docs/config.js) указать URL проекта и `publishable`-ключ. В настройках GitHub Pages указать публикацию из ветки `main`, папка `/docs`.
 
 ## Вклад и роль ИИ
 

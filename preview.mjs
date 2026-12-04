@@ -19,7 +19,7 @@ const server = createServer(async (request, response) => {
   }
   const [filename, type] = asset;
   try {
-    const contents = await readFile(new URL(`./site/${filename}`, import.meta.url));
+    const contents = await readFile(new URL(`./docs/${filename}`, import.meta.url));
     response.writeHead(200, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' });
     response.end(contents);
   } catch {

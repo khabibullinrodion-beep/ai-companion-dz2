@@ -1,0 +1,117 @@
+import { supabase } from './config.js';
+
+const storageKey = 'evening-pause:practice-runs:v1';
+
+function readLocalRuns() {
+  const stored = localStorage.getItem(storageKey);
+  return stored === null ? [] : JSON.parse(stored);
+}
+
+function changeLocalRuns(change) {
+  const write = () => {
+    const runs = readLocalRuns();
+    const result = change(runs);
+    localStorage.setItem(storageKey, JSON.stringify(runs));
+    return result;
+  };
+  return navigator.locks ? navigator.locks.request(storageKey, write) : write();
+}
+
+function localMetrics(runs) {
+  return {
+    started: runs.length,
+    completed: runs.filter(run => run.completed_at !== null).length,
+    rated: runs.filter(run => run.helpful !== null).length,
+    helpful: runs.filter(run => run.helpful === true).length,
+  };
+}
+
+const localStore = {
+  label: 'Локальная учебная версия · записи в этом браузере',
+  metricSource: 'Учебные прогоны в этом браузере',
+  async start(id, concern) {
+    return changeLocalRuns(runs => {
+      const existing = runs.find(run => run.id === id);
+      if (existing) return existing;
+      const run = { id, concern, started_at: new Date().toISOString(), completed_at: null, helpful: null };
+      runs.push(run);
+      return run;
+    });
+  },
+  async finish(id, helpful) {
+    return changeLocalRuns(runs => {
+      const run = runs.find(entry => entry.id === id);
+      if (!run) throw new Error('Запись практики отсутствует');
+      if (run.completed_at === null) {
+        run.completed_at = new Date().toISOString();
+        run.helpful = helpful;
+      }
+      return run;
+    });
+  },
+  async history() {
+    return readLocalRuns().sort((a, b) => b.started_at.localeCompare(a.started_at));
+  },
+  async metrics() {
+    return localMetrics(readLocalRuns());
+  },
+};
+
+function result(response) {
+  if (response.error) throw response.error;
+  return response.data;
+}
+
+function createCloudStore({ url, publishableKey }) {
+  let clientRequest;
+  let signInRequest;
+
+  function client() {
+    clientRequest ??= import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm')
+      .then(({ createClient }) => createClient(url, publishableKey))
+      .catch(error => {
+        clientRequest = undefined;
+        throw error;
+      });
+    return clientRequest;
+  }
+
+  async function authenticatedClient() {
+    const db = await client();
+    const { session } = result(await db.auth.getSession());
+    if (!session) {
+      signInRequest ??= db.auth.signInAnonymously().then(result).finally(() => {
+        signInRequest = undefined;
+      });
+      await signInRequest;
+    }
+    return db;
+  }
+
+  return {
+    label: 'Учебная версия · Supabase',
+    metricSource: 'Все учебные прогоны в Supabase',
+    async start(id, concern) {
+      const db = await authenticatedClient();
+      return result(await db.rpc('start_practice', { run_id: id, selected_concern: concern }));
+    },
+    async finish(id, helpful) {
+      const db = await authenticatedClient();
+      return result(await db.rpc('finish_practice', { run_id: id, was_helpful: helpful }));
+    },
+    async history() {
+      const db = await client();
+      const { session } = result(await db.auth.getSession());
+      if (!session) return [];
+      return result(await db.from('practice_runs')
+        .select('id, concern, started_at, completed_at, helpful')
+        .order('started_at', { ascending: false }).limit(100));
+    },
+    async metrics() {
+      const db = await client();
+      return result(await db.rpc('practice_demo_metrics'));
+    },
+  };
+}
+
+export const store = supabase.url && supabase.publishableKey ? createCloudStore(supabase) : localStore;

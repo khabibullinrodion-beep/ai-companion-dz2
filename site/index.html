@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161522">
+  <title>Вечерняя пауза</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#practice"><span class="moon" aria-hidden="true"></span> Вечерняя пауза</a>
+      <nav aria-label="Разделы приложения">
+        <a href="#practice" data-page="practice">Практика</a>
+        <a href="#history" data-page="history">История</a>
+        <a href="#metrics" data-page="metrics">Метрики</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div id="view" aria-busy="true"><p class="muted">Открываем приложение…</p></div>
+    <noscript><p>Для практики и сохранения результатов включите JavaScript.</p></noscript>
+  </main>
+  <footer class="footer">
+    <p id="storage-label">Учебный MVP · ДЗ №2</p>
+    <p>Вечерняя практика для взрослых</p>
+  </footer>
+</body>
+</html>

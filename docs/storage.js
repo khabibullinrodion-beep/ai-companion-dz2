@@ -1,4 +1,4 @@
-import { supabase } from './config.js';
+import { localApi, supabase } from './config.js?v=desktop';
 
 const storageKey = 'evening-pause:practice-runs:v1';
 
@@ -141,4 +141,34 @@ function createCloudStore({ url, publishableKey }) {
   };
 }
 
-export const store = supabase.url && supabase.publishableKey ? createCloudStore(supabase) : localStore;
+function createDesktopStore() {
+  async function request(path, data) {
+    const options = data === undefined ? undefined : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    };
+    const response = await fetch(`api/${path}`, options);
+    const result = await response.json();
+    if (!response.ok) {
+      const error = new Error('Local request failed');
+      error.profileCode = result.error;
+      throw error;
+    }
+    return result;
+  }
+
+  return {
+    localAccounts: true,
+    label: 'Локальная версия · база на этом ПК',
+    metricSource: 'Учебные прогоны на этом ПК',
+    profile: () => request('profile'),
+    openProfile: (action, login, password, { name, telegram }) => request('profile', { action, login, password, name, telegram }),
+    signOut: () => request('logout', {}),
+    start: (id, concern) => request('practices/start', { id, concern }),
+    finish: (id, helpful) => request('practices/finish', { id, helpful }),
+    history: () => request('history'),
+    metrics: () => request('metrics'),
+  };
+}
+
+export const store = localApi ? createDesktopStore()
+  : supabase.url && supabase.publishableKey ? createCloudStore(supabase) : localStore;

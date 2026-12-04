@@ -208,8 +208,8 @@ function metricsContent(counts) {
   return `<p class="muted">${store.metricSource}. Показатели описывают прохождение сценария.</p>
     <section class="metric-grid" aria-label="Показатели сценария">
       <article class="panel"><h2>Начатые практики</h2><p class="metric-value">${started}</p><p class="muted">Число событий <code>practice_started</code>.</p></article>
-      <article class="panel"><h2>Доля завершённых</h2><p class="metric-value">${ratio(completed, started)}</p><p class="muted">${completed} завершённых из ${started} начатых.</p></article>
-      <article class="panel"><h2>Доля ответов «Да»</h2><p class="metric-value">${ratio(helpful, rated)}</p><p class="muted">${helpful} ответов «Да» из ${rated} оценок.</p></article>
+      <article class="panel"><h2>Доля завершённых</h2><p class="metric-value">${ratio(completed, started)}</p><p class="muted">Завершено ${completed} из ${started}.</p></article>
+      <article class="panel"><h2>Доля ответов «Да»</h2><p class="metric-value">${ratio(helpful, rated)}</p><p class="muted">«Да» — ${helpful} из ${rated} оценок.</p></article>
     </section>
     <section class="panel" aria-labelledby="events-title"><h2 id="events-title">Исходные события</h2>
       <div class="table-wrap" tabindex="0" aria-label="Таблица событий"><table>

@@ -1,15 +1,22 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { breathingSteps, dayOpening, eveningSteps } from './docs/practices.js';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/index.html', ['index.html', 'text/html']],
   ['/styles.css', ['styles.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/practices.js', ['practices.js', 'text/javascript']],
   ['/storage.js', ['storage.js', 'text/javascript']],
   ['/config.js', ['config.js', 'text/javascript']],
   ['/audio/evening-music.mp3', ['audio/evening-music.mp3', 'audio/mpeg']],
 ]);
+
+for (const [, , clip] of [...eveningSteps, dayOpening, ...breathingSteps]) {
+  const file = `audio/voice/${clip}.mp3`;
+  assets.set(`/${file}`, [file, 'audio/mpeg']);
+}
 
 const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0];

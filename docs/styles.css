@@ -64,8 +64,8 @@ legend { padding: 0; margin-bottom: .6rem; font-weight: 650; }
 .steps span { background: #494052; border-radius: 1rem; }
 .steps .done { background: var(--accent); }
 .instruction { font-size: 1.13rem; }
-.music-control { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; margin-top: 1.25rem; }
-.music-control .button { font-size: .94rem; }
+.audio-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem .85rem; margin-top: 1.25rem; }
+.audio-controls .button { font-size: .94rem; }
 .subheading { margin-bottom: 1.4rem; }
 .history-list { list-style: none; padding: 0; display: grid; gap: .7rem; margin: 0; }
 .history-list li { border-bottom: 1px solid var(--line); padding: .35rem 0 .85rem; display: flex; align-items: center; justify-content: space-between; gap: .7rem; flex-wrap: wrap; }

@@ -1,23 +1,23 @@
 import { store } from './storage.js';
+import { breathingSteps, dayOpening, eveningSteps } from './practices.js';
 
 const view = document.querySelector('#view');
 const nav = document.querySelectorAll('nav a');
-const practiceMusic = document.querySelector('#practice-music');
+const music = {
+  element: document.querySelector('#practice-music'), button: '#music-toggle',
+  playLabel: 'Включить музыку', pauseLabel: 'Поставить музыку на паузу',
+  errorMessage: 'Музыка не загрузилась. Можно повторить попытку.',
+};
+const narration = {
+  element: document.querySelector('#practice-voice'), button: '#voice-toggle',
+  playLabel: 'Прослушать шаг', pauseLabel: 'Поставить озвучку на паузу',
+  errorMessage: 'Озвучка не загрузилась. Можно повторить попытку или прочитать шаг.',
+};
 const concerns = {
   thoughts: 'Мысли крутятся по кругу',
   day: 'Трудно переключиться после дня',
   breathing: 'Спокойное дыхание',
 };
-const eveningSteps = [
-  ['Заметь', 'Устройся удобно. Отметь про себя, что занимает внимание прямо сейчас. Можно сказать себе: «Сейчас я замечаю эту мысль». Можно просто заметить её и идти дальше.'],
-  ['Переключись', 'Выбери что-то спокойное рядом: мягкость одеяла, ощущение опоры или тихий звук. Побудь с этим ощущением столько, сколько захочешь.'],
-  ['Оставь до завтра', 'Если мысль возвращается, попробуй назвать её одним словом и отложить до завтра. Ещё раз обрати внимание на выбранное ощущение и заверши паузу, когда будешь готов.'],
-];
-const breathingSteps = [
-  ['Устройся удобно', 'Сядь или ляг так, чтобы было удобно. Расслабь плечи и начни с нескольких обычных вдохов и выдохов.'],
-  ['Спокойное дыхание', 'Дыши мягко, в привычном для тебя ритме. Можно мысленно считать на вдохе и выдохе, если это удобно. Дыши свободно, без задержек и усилий. При дискомфорте или головокружении остановись и вернись к обычному дыханию.'],
-  ['Заверши в своём темпе', 'Обрати внимание на то, как ты себя сейчас чувствуешь. Когда будешь готов, заверши упражнение.'],
-];
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const percentFormat = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 0 });
 
@@ -51,32 +51,37 @@ function choice(name, value, label) {
   return `<label class="choice"><input type="radio" name="${name}" value="${value}"><span>${label}</span></label>`;
 }
 
-function updateMusicButton() {
-  const button = view.querySelector('#music-toggle');
-  if (button) button.textContent = practiceMusic.paused ? 'Включить музыку' : 'Поставить музыку на паузу';
+function updateAudioButton(player) {
+  const button = view.querySelector(player.button);
+  if (button) button.textContent = player.element.paused || player.element.ended ? player.playLabel : player.pauseLabel;
 }
 
-async function toggleMusic() {
-  const status = view.querySelector('#music-status');
-  status.textContent = '';
-  if (!practiceMusic.paused) {
-    practiceMusic.pause();
+async function toggleAudio(player, otherPlayer) {
+  const { element } = player;
+  view.querySelector('#audio-status').textContent = '';
+  if (!element.paused && !element.ended) {
+    element.pause();
     return;
   }
-  if (practiceMusic.error) practiceMusic.load();
+  otherPlayer.element.pause();
+  const source = element.getAttribute('src');
+  if (element.error) element.load();
   try {
-    await practiceMusic.play();
+    await element.play();
   } catch (error) {
-    if (error.name === 'AbortError') return;
-    const currentStatus = view.querySelector('#music-status');
-    if (currentStatus) currentStatus.textContent = 'Музыка не загрузилась. Можно повторить попытку.';
+    const status = view.querySelector('#audio-status');
+    if (status && error.name !== 'AbortError' && element.getAttribute('src') === source) {
+      status.textContent = player.errorMessage;
+    }
   }
-  updateMusicButton();
+  updateAudioButton(player);
 }
 
-function stopMusic() {
-  practiceMusic.pause();
-  if (practiceMusic.currentTime > 0) practiceMusic.currentTime = 0;
+function stopPracticeAudio() {
+  for (const { element } of [music, narration]) {
+    element.pause();
+    if (element.currentTime > 0) element.currentTime = 0;
+  }
 }
 
 async function save(form, submit, failure) {
@@ -147,27 +152,32 @@ function renderChoose(focus) {
 
 function renderStep(focus) {
   const steps = run.concern === 'breathing' ? breathingSteps : eveningSteps;
-  const [title, instruction] = steps[step];
-  const text = step === 0 && run.concern === 'day'
-    ? 'Устройся удобно. Выбери один момент прошедшего дня, к которому сейчас возвращается внимание. Заметь его и дай себе немного времени переключиться.'
-    : instruction;
+  const [title, text, clip] = step === 0 && run.concern === 'day' ? dayOpening : steps[step];
+  const voiceSource = `audio/voice/${clip}.mp3`;
+  if (narration.element.getAttribute('src') !== voiceSource) {
+    narration.element.pause();
+    narration.element.src = voiceSource;
+  }
   const progress = steps.map((_, index) => `<span class="${index <= step ? 'done' : ''}"></span>`).join('');
   show(`<section class="panel narrow">
     <p class="eyebrow">Шаг ${step + 1} из ${steps.length}</p>
     ${heading(title)}
     <div class="steps" aria-hidden="true">${progress}</div>
     <p class="instruction">${text}</p>
-    <div class="music-control">
-      <button type="button" id="music-toggle" class="button secondary">Включить музыку</button>
-      <span id="music-status" role="status" class="muted"></span>
+    <div class="audio-controls">
+      <button type="button" id="voice-toggle" class="button secondary">${narration.playLabel}</button>
+      <button type="button" id="music-toggle" class="button secondary">${music.playLabel}</button>
+      <span id="audio-status" role="status" class="muted"></span>
     </div>
     <div class="actions">
       <button type="button" id="next-step" class="button primary">${step + 1 === steps.length ? 'Перейти к оценке' : 'Дальше'}</button>
       ${step > 0 ? '<button type="button" id="previous-step" class="button secondary">Назад</button>' : ''}
     </div>
   </section>`, focus);
-  updateMusicButton();
-  view.querySelector('#music-toggle').addEventListener('click', toggleMusic);
+  updateAudioButton(music);
+  updateAudioButton(narration);
+  view.querySelector('#music-toggle').addEventListener('click', () => toggleAudio(music, narration));
+  view.querySelector('#voice-toggle').addEventListener('click', () => toggleAudio(narration, music));
   view.querySelector('#next-step').addEventListener('click', () => {
     if (step + 1 === steps.length) phase = 'rating';
     else step++;
@@ -208,7 +218,7 @@ function renderRating(focus) {
 }
 
 function renderPractice(focus = true) {
-  if (phase !== 'step') stopMusic();
+  if (phase !== 'step') stopPracticeAudio();
   switch (phase) {
     case 'step': return renderStep(focus);
     case 'rating': return renderRating(focus);
@@ -278,7 +288,7 @@ async function navigate(focus = true) {
     else link.removeAttribute('aria-current');
   });
   if (page === 'practice') return renderPractice(focus);
-  stopMusic();
+  stopPracticeAudio();
   const history = page === 'history';
   const title = history ? 'История практик' : 'Метрики сценария';
   const header = `<div class="subheading">${heading(title)}</div>`;
@@ -296,7 +306,9 @@ async function navigate(focus = true) {
   }
 }
 
-for (const event of ['play', 'pause', 'ended']) practiceMusic.addEventListener(event, updateMusicButton);
-window.addEventListener('pagehide', stopMusic);
+for (const player of [music, narration]) {
+  for (const event of ['play', 'pause', 'ended']) player.element.addEventListener(event, () => updateAudioButton(player));
+}
+window.addEventListener('pagehide', stopPracticeAudio);
 window.addEventListener('hashchange', () => navigate());
 navigate(false);

@@ -19,10 +19,12 @@ alter table public.practice_runs enable row level security;
 revoke all on public.practice_runs from public, anon, authenticated;
 grant select on public.practice_runs to authenticated;
 
-drop policy if exists practice_runs_read_own on public.practice_runs;
-create policy practice_runs_read_own on public.practice_runs
-    for select to authenticated
-    using ((select auth.uid()) = user_id);
+do $policy$ begin
+    if not exists (select 1 from pg_policies where schemaname='public' and tablename='practice_runs' and policyname='practice_runs_read_own') then
+        create policy practice_runs_read_own on public.practice_runs
+            for select to authenticated using ((select auth.uid()) = user_id);
+    end if;
+end $policy$;
 
 create or replace view public.practice_events with (security_invoker = true) as
     select id as run_id, dataset, 'practice_started' as event_name,

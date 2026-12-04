@@ -91,6 +91,33 @@ function createCloudStore({ url, publishableKey }) {
   return {
     label: 'Учебная версия · Supabase',
     metricSource: 'Все учебные прогоны в Supabase',
+    async profile() {
+      const db = await client();
+      const { session } = result(await db.auth.getSession());
+      return session?.user.app_metadata.demo_nickname ?? null;
+    },
+    async openProfile(action, nickname, password) {
+      const db = await authenticatedClient();
+      const { session } = result(await db.auth.getSession());
+      if (!session) throw new Error('session_required');
+      const response = await fetch(`${url}/functions/v1/demo-profile`, {
+        method: 'POST',
+        headers: { apikey: publishableKey, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, nickname, password }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const error = new Error('Profile request failed');
+        error.profileCode = data.error;
+        throw error;
+      }
+      const { user } = result(await db.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }));
+      return user.app_metadata.demo_nickname;
+    },
+    async signOut() {
+      const db = await client();
+      result(await db.auth.signOut({ scope: 'local' }));
+    },
     async start(id, concern) {
       const db = await authenticatedClient();
       return result(await db.rpc('start_practice', { run_id: id, selected_concern: concern }));

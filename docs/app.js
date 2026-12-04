@@ -1,4 +1,4 @@
-import { store } from './storage.js';
+import { store } from './storage.js?v=profile';
 import { breathingSteps, dayOpening, eveningSteps } from './practices.js';
 
 const view = document.querySelector('#view');
@@ -84,11 +84,10 @@ function stopPracticeAudio() {
   }
 }
 
-async function save(form, submit, failure) {
+async function save(form, submit, failure, submitButton = form.querySelector('button[type="submit"]')) {
   if (saving) return;
   saving = true;
   const controls = [...form.elements];
-  const submitButton = form.querySelector('button[type="submit"]');
   const originalText = submitButton.textContent;
   controls.filter(control => control !== submitButton).forEach(control => { control.disabled = true; });
   submitButton.setAttribute('aria-disabled', 'true');
@@ -98,9 +97,9 @@ async function save(form, submit, failure) {
   try {
     await submit();
     saved = true;
-  } catch {
+  } catch (cause) {
     const currentForm = view.querySelector('form');
-    if (currentForm?.id === form.id) error(failure, currentForm);
+    if (currentForm?.id === form.id) error(typeof failure === 'function' ? failure(cause) : failure, currentForm);
   } finally {
     saving = false;
     controls.filter(control => control !== submitButton).forEach(control => { control.disabled = false; });
@@ -222,10 +221,12 @@ function renderPractice(focus = true) {
   switch (phase) {
     case 'step': return renderStep(focus);
     case 'rating': return renderRating(focus);
-    case 'saved':
+    case 'saved': {
+      const rating = run.helpful === null ? 'Оценка пропущена' : run.helpful ? 'Была полезна' : 'Не была полезна';
       show(`<section class="panel narrow">
         ${heading('Результат сохранён')}
-        <p class="muted">Запись можно открыть в истории практик.</p>
+        <p><strong>${concerns[run.concern] ?? 'Вечерняя пауза'}</strong> · ${rating}</p>
+        <p class="muted">Запись доступна в истории практик.</p>
         <div class="actions">
           <a href="#history" class="button primary">Открыть историю</a>
           <button type="button" id="start-over" class="button secondary">Новая практика</button>
@@ -236,8 +237,99 @@ function renderPractice(focus = true) {
         renderPractice();
       });
       break;
+    }
     default: renderChoose(focus);
   }
+}
+
+const profileErrors = {
+  invalid_input: 'Проверь псевдоним и пароль. Для пароля нужны хотя бы 10 символов.',
+  invalid_credentials: 'Псевдоним или пароль не подошёл. Проверь данные и попробуй снова.',
+  nickname_taken: 'Этот псевдоним уже занят. Выбери другой или войди.',
+  profile_exists: 'Профиль уже создан. Обнови страницу или войди с выбранными данными.',
+  profile_created_login_needed: 'Профиль создан. Нажми «Войти» с тем же псевдонимом и паролем.',
+  rate_limit: 'Слишком много попыток. Подожди немного и попробуй снова.',
+};
+
+function resetPractice() {
+  phase = 'choose';
+  step = 0;
+  run = undefined;
+  startAttempt = undefined;
+}
+
+function renderProfile(nickname, message = '') {
+  if (nickname) {
+    show(`<section class="panel narrow">
+      ${heading('Учебный профиль')}
+      <p id="profile-notice" role="status" ${message ? '' : 'hidden'}></p>
+      <p>Ты вошёл под псевдонимом <strong id="profile-name"></strong>.</p>
+      <div class="actions"><a href="#history" class="button primary">Открыть свою историю</a></div>
+      <form id="signout-form">
+        <div class="actions"><button type="submit" class="button secondary">Выйти из профиля</button></div>
+        <p class="error" role="alert" hidden></p>
+      </form>
+    </section>`);
+    view.querySelector('#profile-name').textContent = nickname;
+    view.querySelector('#profile-notice').textContent = message;
+    const form = view.querySelector('form');
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      save(form, async () => {
+        await store.signOut();
+        resetPractice();
+        if (page === 'profile') renderProfile(null, 'Ты вышел из профиля.');
+      }, 'Не удалось выйти из профиля. Попробуй ещё раз.');
+    });
+    return;
+  }
+
+  show(`<section class="panel narrow">
+    ${heading('Учебный профиль')}
+    <p id="profile-notice" role="status" ${message ? '' : 'hidden'}></p>
+    <p class="muted">Придумай псевдоним и новый пароль специально для этой демонстрации.</p>
+    <form id="profile-form" novalidate>
+      <div class="profile-fields">
+        <label for="profile-nickname">Псевдоним</label>
+        <input id="profile-nickname" name="nickname" autocomplete="username" maxlength="24" aria-describedby="nickname-hint" required>
+        <small id="nickname-hint" class="muted">От 3 до 24 символов. Буквы, цифры, дефис или подчёркивание.</small>
+        <label for="profile-password">Пароль</label>
+        <input id="profile-password" name="password" type="password" autocomplete="current-password" maxlength="72" aria-describedby="password-hint" required>
+        <small id="password-hint" class="muted">От 10 символов. Пароль можно составить из латинских букв, цифр и знаков.</small>
+      </div>
+      <div class="actions">
+        <button type="submit" name="action" value="register" class="button primary">Создать профиль</button>
+        <button type="submit" name="action" value="login" class="button secondary">Войти</button>
+      </div>
+      <p class="error" role="alert" hidden></p>
+    </form>
+  </section>`);
+  view.querySelector('#profile-notice').textContent = message;
+  const form = view.querySelector('form');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (saving) return;
+    const fields = new FormData(form);
+    const nickname = fields.get('nickname').normalize('NFKC').trim();
+    const password = fields.get('password');
+    if (!/^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,24}$/u.test(nickname)) {
+      error('Введи псевдоним от 3 до 24 символов. Подойдут буквы, цифры, дефис и подчёркивание.', form);
+      form.elements.nickname.focus();
+      return;
+    }
+    if (password.length < 10 || new TextEncoder().encode(password).length > 72) {
+      error('Введи пароль от 10 символов. Если используешь кириллицу, попробуй составить более короткий пароль.', form);
+      form.elements.password.focus();
+      return;
+    }
+    const submit = event.submitter ?? form.querySelector('button[type="submit"]');
+    const action = submit.value;
+    save(form, async () => {
+      const name = await store.openProfile(action, nickname, password);
+      if (action === 'login') resetPractice();
+      if (page === 'profile') renderProfile(name, action === 'register' ? 'Профиль создан.' : 'Вход выполнен.');
+    }, cause => profileErrors[cause.profileCode] ?? 'Не удалось открыть профиль. Попробуй ещё раз.', submit);
+  });
 }
 
 function historyContent(runs) {
@@ -281,7 +373,7 @@ function metricsContent(counts) {
 
 async function navigate(focus = true) {
   const route = location.hash.slice(1);
-  page = ['history', 'metrics'].includes(route) ? route : 'practice';
+  page = ['history', 'metrics', 'profile'].includes(route) ? route : 'practice';
   const request = ++revision;
   nav.forEach(link => {
     if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
@@ -289,6 +381,21 @@ async function navigate(focus = true) {
   });
   if (page === 'practice') return renderPractice(focus);
   stopPracticeAudio();
+  if (page === 'profile') {
+    const header = `<section class="panel narrow">${heading('Учебный профиль')}`;
+    if (!store.profile) return show(`${header}<p>Вход в профиль доступен в облачной версии.</p></section>`, focus);
+    show(`${header}<p role="status" class="muted">Открываем профиль…</p></section>`, focus, true);
+    try {
+      const name = await store.profile();
+      if (request === revision) renderProfile(name);
+    } catch {
+      if (request !== revision) return;
+      show(`${header}<p role="alert" class="error">Не удалось загрузить профиль.</p>
+        <div class="actions"><button type="button" class="button secondary">Повторить</button></div></section>`, focus);
+      view.querySelector('button').addEventListener('click', () => navigate());
+    }
+    return;
+  }
   const history = page === 'history';
   const title = history ? 'История практик' : 'Метрики сценария';
   const header = `<div class="subheading">${heading(title)}</div>`;

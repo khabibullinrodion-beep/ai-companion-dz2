@@ -1,5 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.89.0';
 
+declare const EdgeRuntime: { waitUntil(task: Promise<void>): void } | undefined;
+
 const url = Deno.env.get('SUPABASE_URL')!;
 const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!;
 const adminKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -14,6 +16,53 @@ async function internalEmail(nickname: string) {
   const hash = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(nickname.toLocaleLowerCase('ru'))));
   const prefix = Array.from(hash.slice(0, 24), byte => byte.toString(16).padStart(2, '0')).join('');
   return `demo-${prefix}@example.invalid`;
+}
+
+async function notifyRegistration(webhook: string, key: string, userId: string) {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(webhook)) {
+    console.warn('Telegram registration notification: invalid Apps Script URL');
+    return;
+  }
+
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(`registration:${userId}`)));
+  const eventId = `registration-${Array.from(hash.slice(0, 16), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  const body = JSON.stringify({
+    key,
+    event_id: eventId,
+    data: { text: 'В «Вечерней паузе» зарегистрирован новый учебный профиль.' },
+  });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const signal = AbortSignal.timeout(20_000);
+    let response: Response;
+    try {
+      response = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        redirect: 'manual',
+        signal,
+      });
+      if (response.status === 302 || response.status === 303) {
+        const location = response.headers.get('Location');
+        if (!location?.startsWith('https://script.googleusercontent.com/')) break;
+        // Apps Script serves only the response body at this one-time URL.
+        response = await fetch(location, { redirect: 'error', signal });
+      }
+    } catch {
+      continue;
+    }
+    if (response.status === 429 || response.status >= 500) continue;
+    if (!response.ok) break;
+
+    const result = await response.json().catch(() => null);
+    if (result?.ok === true && result.event_id === eventId && Number.isInteger(result.result?.message_id)) {
+      console.info('Telegram registration notification delivered', eventId);
+      return;
+    }
+    if (result?.code !== 'BUSY' && result?.code !== 'JOURNAL_UNAVAILABLE') break;
+  }
+  console.warn('Telegram registration notification could not be confirmed', eventId);
 }
 
 Deno.serve(async (request) => {
@@ -81,6 +130,15 @@ Deno.serve(async (request) => {
         const { data: claimed } = await admin.rpc('demo_profile_alias_taken', { p_alias: email });
         if (claimed) return reply({ error: 'nickname_taken' }, 409);
         return reply({ error: 'unavailable' }, 503);
+      }
+      const webhook = Deno.env.get('TELEGRAM_APPS_SCRIPT_URL');
+      const integrationKey = Deno.env.get('TELEGRAM_INTEGRATION_KEY');
+      if (webhook && integrationKey) {
+        const notification = notifyRegistration(webhook, integrationKey, actor.id).catch(() => {
+          console.warn('Telegram registration notification failed');
+        });
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(notification);
+        else await notification;
       }
     }
 

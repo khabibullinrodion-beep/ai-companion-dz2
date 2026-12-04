@@ -32,6 +32,7 @@ nav a:hover, nav a[aria-current="page"] { background: #2b2539; color: #fff0db; }
 main { flex: 1; padding-block: clamp(2.4rem, 6vw, 5rem) 4rem; }
 .start-layout { display: grid; grid-template-columns: 1.08fr 1fr; gap: clamp(1.5rem, 5vw, 4.5rem); align-items: stretch; }
 .intro { min-width: 0; position: relative; isolation: isolate; border: 1px solid #594956; border-radius: 1.5rem; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 31rem; padding: clamp(1.5rem, 4vw, 3rem); background: radial-gradient(ellipse at 56% 27%, #7f5066 0, #4c3a59 27%, #242338 60%, #201d2e 85%); }
+.intro::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, transparent 8%, #201d2f70 48%, #201d2fcf 100%); }
 .intro h1, .intro p { position: relative; }
 .intro h1 { max-width: 9ch; }
 .intro p { color: #eadce6; max-width: 31ch; margin-top: 1rem; }
@@ -91,6 +92,9 @@ th { color: var(--muted); }
   nav { align-self: stretch; }
   nav a { padding-inline: .6rem; }
   main { padding-top: 1.35rem; }
-  .intro { min-height: 16rem; }
+  .start-layout { gap: 1rem; }
+  .intro { min-height: 13.6rem; padding: 1.15rem; }
   .intro h1 { max-width: 10ch; }
+  .intro p { margin-top: .7rem; }
+  .orb { top: 8%; left: 74%; width: 6.5rem; opacity: .62; }
 }

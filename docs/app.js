@@ -116,7 +116,7 @@ function renderChoose(focus) {
   show(`<div class="start-layout">
     <section class="intro">
       <div class="orb" aria-hidden="true"></div>
-      ${heading('Вечерняя пауза', '')}
+      ${heading('Вдох-выдох', '')}
       <p>Короткие практики перед сном для тех вечеров, когда трудно переключиться.</p>
     </section>
     <section class="panel start-panel" aria-labelledby="choose-title">
@@ -235,7 +235,7 @@ function renderPractice(focus = true) {
       const rating = run.helpful === null ? 'Оценка пропущена' : run.helpful ? 'Была полезна' : 'Не была полезна';
       show(`<section class="panel narrow">
         ${heading('Результат сохранён')}
-        <p><strong>${concerns[run.concern] ?? 'Вечерняя пауза'}</strong> · ${rating}</p>
+        <p><strong>${concerns[run.concern] ?? 'Вдох-выдох'}</strong> · ${rating}</p>
         <p class="muted">Запись доступна в истории практик.</p>
         <div class="actions">
           <a href="#history" class="button primary">Открыть историю</a>
@@ -253,7 +253,7 @@ function renderPractice(focus = true) {
 }
 
 const profileErrors = {
-  invalid_input: 'Проверь логин и пароль. Для пароля нужны хотя бы 10 символов.',
+  invalid_input: 'Проверь логин и пароль. Для пароля нужны хотя бы 6 символов.',
   invalid_credentials: 'Логин или пароль не подошёл. Проверь данные и попробуй снова.',
   nickname_taken: 'Этот логин уже занят. Выбери другой или войди.',
   profile_exists: 'Профиль уже создан. Обнови страницу или войди со своим логином.',
@@ -396,8 +396,8 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
         <input id="profile-nickname" name="nickname" autocomplete="username" maxlength="24" aria-describedby="nickname-hint" required>
         <small id="nickname-hint" class="muted">От 3 до 24 символов. Буквы, цифры, дефис или подчёркивание.</small>
         <label for="profile-password">${registering ? 'Придумай пароль' : 'Пароль'}</label>
-        <input id="profile-password" name="password" type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" maxlength="${store.passwordByteLimit}" aria-describedby="password-hint" required>
-        <small id="password-hint" class="muted">От 10 символов.</small>
+        <input id="profile-password" name="password" type="password" autocomplete="${registering ? 'new-password' : 'current-password'}" minlength="6" maxlength="${store.passwordByteLimit}" aria-describedby="password-hint" required>
+        <small id="password-hint" class="muted">От 6 символов.</small>
       </div>
       <div class="actions">
         <button type="submit" class="button primary">${registering ? 'Создать профиль' : 'Войти'}</button>
@@ -423,8 +423,9 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
       form.elements.nickname.focus();
       return;
     }
-    if (password.length < 10 || new TextEncoder().encode(password).length > store.passwordByteLimit) {
-      error('Введи пароль от 10 символов. Если используешь кириллицу, попробуй составить более короткий пароль.', form);
+    const passwordLength = Array.from(password).length;
+    if (passwordLength < 6 || new TextEncoder().encode(password).length > store.passwordByteLimit) {
+      error(passwordLength < 6 ? 'Введи пароль от 6 символов.' : 'Пароль слишком длинный. Попробуй сделать его короче.', form);
       form.elements.password.focus();
       return;
     }
@@ -445,7 +446,7 @@ function historyContent(runs) {
     const started = new Date(entry.started_at);
     const status = entry.completed_at ? 'Завершена' : 'Начата';
     const rating = entry.helpful === null ? '' : ` · ${entry.helpful ? 'Была полезна' : 'Не была полезна'}`;
-    return `<li><div><strong>${concerns[entry.concern] ?? 'Вечерняя пауза'}</strong>
+    return `<li><div><strong>${concerns[entry.concern] ?? 'Вдох-выдох'}</strong>
       <time datetime="${started.toISOString()}">${dateFormat.format(started)}</time></div>
       <span class="data-tag">${status}${rating} · учебная запись</span></li>`;
   }).join('')}</ul>`;

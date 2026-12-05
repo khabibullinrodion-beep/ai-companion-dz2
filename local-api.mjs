@@ -137,7 +137,7 @@ export function createLocalApi(directory, notifyRegistration = () => {}) {
     const { action, password } = data;
     const login = normalize(data.login).toLowerCase().normalize('NFKC');
     if (!['register', 'login'].includes(action) || !loginPattern.test(login) ||
-        typeof password !== 'string' || password.length < 10 || Buffer.byteLength(password) > 128) {
+        typeof password !== 'string' || Array.from(password).length < 6 || Buffer.byteLength(password) > 128) {
       return json(response, { error: 'invalid_input' }, 400);
     }
     const now = Date.now();

@@ -21,7 +21,7 @@ async function notifyRegistration(eventId) {
   const body = JSON.stringify({
     key: telegramKey,
     event_id: eventId,
-    data: { text: 'В «Вечерней паузе» зарегистрирован новый профиль.' },
+    data: { text: 'В приложении «Вдох-выдох» зарегистрирован новый профиль.' },
   });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const signal = AbortSignal.timeout(20_000);

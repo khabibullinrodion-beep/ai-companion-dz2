@@ -30,7 +30,7 @@ async function notifyRegistration(webhook: string, key: string, userId: string) 
   const body = JSON.stringify({
     key,
     event_id: eventId,
-    data: { text: 'В «Вечерней паузе» зарегистрирован новый профиль.' },
+    data: { text: 'В приложении «Вдох-выдох» зарегистрирован новый профиль.' },
   });
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -97,7 +97,7 @@ Deno.serve(async (request) => {
   }
   const login = typeof nickname === 'string' ? nickname.normalize('NFKC').trim() : '';
   if ((action !== 'register' && action !== 'login') || !nicknamePattern.test(login) ||
-      typeof password !== 'string' || password.length < 10 || encoder.encode(password).length > 72) {
+      typeof password !== 'string' || Array.from(password).length < 6 || encoder.encode(password).length > 72) {
     return reply({ error: 'invalid_input' }, 400);
   }
   const displayName = typeof name === 'string' ? name.normalize('NFKC').trim() : '';

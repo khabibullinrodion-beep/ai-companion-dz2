@@ -23,10 +23,10 @@ function runPersonalReminders() {
           token: match[1], username: message.from?.username || null, chat_id: String(message.chat.id),
         });
         const responses = {
-          linked: 'Напоминания подключены. Интервал можно изменить в профиле «Вечерней паузы».',
-          expired: 'Срок ссылки истёк. Открой профиль «Вечерней паузы» и запроси новую ссылку.',
-          username_mismatch: 'Имя пользователя Telegram отличается от указанного в профиле «Вечерней паузы».',
-          chat_in_use: 'Этот чат уже привязан к другому профилю «Вечерней паузы».',
+          linked: 'Напоминания подключены. Интервал можно изменить в профиле приложения «Вдох-выдох».',
+          expired: 'Срок ссылки истёк. Открой профиль в приложении «Вдох-выдох» и запроси новую ссылку.',
+          username_mismatch: 'Имя пользователя Telegram отличается от указанного в профиле приложения «Вдох-выдох».',
+          chat_in_use: 'Этот чат уже привязан к другому профилю приложения «Вдох-выдох».',
         };
         if (responses[binding.state]) {
           reminderTelegram_(token, 'sendMessage', { chat_id: String(message.chat.id), text: responses[binding.state] });
@@ -39,7 +39,7 @@ function runPersonalReminders() {
     for (const job of jobs) {
       const response = reminderTelegram_(token, 'sendMessage', {
         chat_id: job.chat_id,
-        text: 'Если хочется сделать паузу, «Вечерняя пауза» рядом.',
+        text: 'Если хочется сделать паузу, «Вдох-выдох» рядом.',
         reply_markup: { inline_keyboard: [[{ text: 'Открыть приложение', url: REMINDER_APP_URL }]] },
       });
       if (response.ok) continue;

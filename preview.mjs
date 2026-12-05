@@ -55,6 +55,7 @@ const assets = new Map([
   ['/index.html', ['index.html', 'text/html']],
   ['/styles.css', ['styles.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/square-breathing.js', ['square-breathing.js', 'text/javascript']],
   ['/practices.js', ['practices.js', 'text/javascript']],
   ['/storage.js', ['storage.js', 'text/javascript']],
   ['/audio/evening-music.mp3', ['audio/evening-music.mp3', 'audio/mpeg']],

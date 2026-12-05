@@ -1,5 +1,6 @@
 import { store } from './storage.js?v=required-profile';
 import { breathingSteps, dayOpening, eveningSteps } from './practices.js';
+import { mountSquareBreathing, squareMarkup } from './square-breathing.js';
 
 const view = document.querySelector('#view');
 const nav = document.querySelectorAll('nav a');
@@ -29,6 +30,7 @@ let run;
 let startAttempt;
 let saving = false;
 let practiceNotice = '';
+let disposeSquare;
 
 document.querySelector('#storage-label').textContent = store.label;
 
@@ -127,6 +129,7 @@ function renderChoose(focus) {
         <button type="submit" class="button primary">Начать практику</button>
         <p class="error" role="alert" hidden></p>
       </form>
+      <div class="actions"><a class="button secondary" href="#square">Дыхание по квадрату</a></div>
     </section>
   </div>`, focus);
   const form = view.querySelector('form');
@@ -398,6 +401,8 @@ function metricsContent(counts) {
 async function navigate(focus = true, message = '') {
   const route = location.hash.slice(1);
   const request = ++revision;
+  disposeSquare?.();
+  disposeSquare = undefined;
   const protectedLinks = [...nav].filter(link => link.dataset.page !== 'profile');
   let profile;
   try {
@@ -412,12 +417,12 @@ async function navigate(focus = true, message = '') {
     return;
   }
   if (request !== revision) return;
-  page = !profile || route === 'profile' ? 'profile' : ['history', 'metrics'].includes(route) ? route : 'practice';
+  page = !profile || route === 'profile' ? 'profile' : ['history', 'metrics', 'square'].includes(route) ? route : 'practice';
   if (!profile && route !== 'profile') history.replaceState(null, '', '#profile');
   protectedLinks.forEach(link => { link.hidden = !profile; });
   document.querySelector('.brand').href = profile ? '#practice' : '#profile';
   nav.forEach(link => {
-    if (link.dataset.page === page) link.setAttribute('aria-current', 'page');
+    if (link.dataset.page === (page === 'square' ? 'practice' : page)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
   if (page === 'practice') {
@@ -433,6 +438,15 @@ async function navigate(focus = true, message = '') {
     return;
   }
   stopPracticeAudio();
+  if (page === 'square') {
+    show(squareMarkup, focus);
+    disposeSquare = mountSquareBreathing(view, () => {
+      resetPractice();
+      practiceNotice = 'Упражнение завершено.';
+      location.hash = '#practice';
+    });
+    return;
+  }
   if (page === 'profile') {
     if (!store.profile) return show(`<section class="panel narrow">${heading('Профиль')}<p>Для входа запусти версию приложения с подключённой базой данных.</p></section>`, focus);
     return renderProfile(profile, message);

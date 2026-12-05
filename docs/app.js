@@ -125,11 +125,11 @@ function renderChoose(focus) {
       <form id="start-form">
         <fieldset><legend>Выбери один вариант</legend><div class="choices">
           ${Object.entries(concerns).map(([value, label]) => choice('concern', value, label)).join('')}
+          ${choice('concern', 'square', 'Дыхание по квадрату')}
         </div></fieldset>
         <button type="submit" class="button primary">Начать практику</button>
         <p class="error" role="alert" hidden></p>
       </form>
-      <div class="actions"><a class="button secondary" href="#square">Дыхание по квадрату</a></div>
     </section>
   </div>`, focus);
   const form = view.querySelector('form');
@@ -138,6 +138,11 @@ function renderChoose(focus) {
     event.preventDefault();
     if (saving) return;
     const concern = new FormData(form).get('concern');
+    if (concern === 'square') {
+      startAttempt = undefined;
+      location.hash = '#square';
+      return;
+    }
     if (!Object.hasOwn(concerns, concern)) {
       error('Выбери вариант, чтобы начать практику.', form);
       form.querySelector('input').focus();

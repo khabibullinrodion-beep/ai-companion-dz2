@@ -32,7 +32,7 @@ let saving = false;
 let practiceNotice = '';
 let disposeSquare;
 const welcomeSong = document.querySelector('#welcome-song');
-let showWelcomeControl = false;
+let welcomeAttempted = false;
 
 function stopWelcomeSong() {
   welcomeSong.pause();
@@ -142,10 +142,15 @@ function renderChoose(focus) {
         <button type="submit" class="button primary">Начать практику</button>
         <p class="error" role="alert" hidden></p>
       </form>
-      ${showWelcomeControl ? '<div class="actions"><button type="button" class="button secondary" id="welcome-song-toggle">Выключить песню</button><span id="welcome-song-status" role="status"></span></div>' : ''}
+      <div class="actions" id="welcome-song-controls"><button type="button" class="button secondary" id="welcome-song-toggle">Включить песню</button><span id="welcome-song-status" role="status"></span></div>
     </section>
   </div>`, focus);
   const form = view.querySelector('form');
+  if (!welcomeAttempted) {
+    welcomeAttempted = true;
+    welcomeSong.volume = .65;
+    void welcomeSong.play().catch(updateWelcomeButton);
+  }
   updateWelcomeButton();
   view.querySelector('#welcome-song-toggle')?.addEventListener('click', async () => {
     if (!welcomeSong.paused) stopWelcomeSong();
@@ -160,9 +165,8 @@ function renderChoose(focus) {
     updateWelcomeButton();
   });
   form.addEventListener('change', () => {
-    showWelcomeControl = false;
     stopWelcomeSong();
-    view.querySelector('#welcome-song-toggle')?.parentElement.remove();
+    view.querySelector('#welcome-song-controls').hidden = true;
   });
   if (startAttempt) form.elements.concern.value = startAttempt.concern;
   form.addEventListener('submit', event => {
@@ -463,25 +467,21 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
     const submit = event.submitter ?? form.querySelector('button[type="submit"]');
     const action = registering ? 'register' : 'login';
     save(form, async () => {
-      // Request playback during the submit gesture, with sound off until registration succeeds.
-      if (registering) {
-        welcomeSong.muted = true;
-        welcomeSong.volume = 0;
-        void welcomeSong.play().catch(() => {});
-      }
+      // Request playback during the submit gesture and unmute after authentication succeeds.
+      welcomeSong.muted = true;
+      welcomeSong.volume = 0;
+      void welcomeSong.play().catch(() => {});
       try {
         await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
       } catch (cause) {
-        if (registering) stopWelcomeSong();
+        stopWelcomeSong();
         throw cause;
       }
-      if (registering) {
-        showWelcomeControl = true;
-        if (welcomeSong.currentTime > 0) welcomeSong.currentTime = 0;
-        welcomeSong.volume = .65;
-        welcomeSong.muted = false;
-        if (welcomeSong.paused) void welcomeSong.play().catch(() => {});
-      }
+      welcomeAttempted = true;
+      if (welcomeSong.currentTime > 0) welcomeSong.currentTime = 0;
+      welcomeSong.volume = .65;
+      welcomeSong.muted = false;
+      if (welcomeSong.paused) void welcomeSong.play().catch(updateWelcomeButton);
       resetPractice();
       practiceNotice = action === 'register' ? 'Профиль создан.' : 'Вход выполнен.';
       location.hash = '#practice';
@@ -550,7 +550,6 @@ async function navigate(focus = true, message = '') {
   if (profile && store.reminder && !document.hidden) void store.reminder('visit').catch(() => {});
   page = !profile || route === 'profile' ? 'profile' : ['history', 'metrics', 'square'].includes(route) ? route : 'practice';
   if (page !== 'practice') {
-    showWelcomeControl = false;
     stopWelcomeSong();
   }
   if (!profile && route !== 'profile') history.replaceState(null, '', '#profile');

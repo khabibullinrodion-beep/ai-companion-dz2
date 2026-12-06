@@ -31,6 +31,18 @@ let startAttempt;
 let saving = false;
 let practiceNotice = '';
 let disposeSquare;
+const welcomeSong = document.querySelector('#welcome-song');
+let showWelcomeControl = false;
+
+function stopWelcomeSong() {
+  welcomeSong.pause();
+  if (welcomeSong.currentTime > 0) welcomeSong.currentTime = 0;
+}
+
+function updateWelcomeButton() {
+  const button = view.querySelector('#welcome-song-toggle');
+  if (button) button.textContent = welcomeSong.paused ? 'Включить песню' : 'Выключить песню';
+}
 
 document.querySelector('#storage-label').textContent = store.label;
 
@@ -130,9 +142,28 @@ function renderChoose(focus) {
         <button type="submit" class="button primary">Начать практику</button>
         <p class="error" role="alert" hidden></p>
       </form>
+      ${showWelcomeControl ? '<div class="actions"><button type="button" class="button secondary" id="welcome-song-toggle">Выключить песню</button><span id="welcome-song-status" role="status"></span></div>' : ''}
     </section>
   </div>`, focus);
   const form = view.querySelector('form');
+  updateWelcomeButton();
+  view.querySelector('#welcome-song-toggle')?.addEventListener('click', async () => {
+    if (!welcomeSong.paused) stopWelcomeSong();
+    else {
+      try {
+        await welcomeSong.play();
+      } catch {
+        const status = view.querySelector('#welcome-song-status');
+        if (status) status.textContent = 'Не удалось воспроизвести песню.';
+      }
+    }
+    updateWelcomeButton();
+  });
+  form.addEventListener('change', () => {
+    showWelcomeControl = false;
+    stopWelcomeSong();
+    view.querySelector('#welcome-song-toggle')?.parentElement.remove();
+  });
   if (startAttempt) form.elements.concern.value = startAttempt.concern;
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -432,7 +463,25 @@ function renderProfile(profile, message = '', registering = true, savedLogin = '
     const submit = event.submitter ?? form.querySelector('button[type="submit"]');
     const action = registering ? 'register' : 'login';
     save(form, async () => {
-      await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
+      // Request playback during the submit gesture, with sound off until registration succeeds.
+      if (registering) {
+        welcomeSong.muted = true;
+        welcomeSong.volume = 0;
+        void welcomeSong.play().catch(() => {});
+      }
+      try {
+        await store.openProfile(action, nickname, password, { name: fields.get('name'), telegram: fields.get('telegram') });
+      } catch (cause) {
+        if (registering) stopWelcomeSong();
+        throw cause;
+      }
+      if (registering) {
+        showWelcomeControl = true;
+        if (welcomeSong.currentTime > 0) welcomeSong.currentTime = 0;
+        welcomeSong.volume = .65;
+        welcomeSong.muted = false;
+        if (welcomeSong.paused) void welcomeSong.play().catch(() => {});
+      }
       resetPractice();
       practiceNotice = action === 'register' ? 'Профиль создан.' : 'Вход выполнен.';
       location.hash = '#practice';
@@ -500,6 +549,10 @@ async function navigate(focus = true, message = '') {
   if (request !== revision) return;
   if (profile && store.reminder && !document.hidden) void store.reminder('visit').catch(() => {});
   page = !profile || route === 'profile' ? 'profile' : ['history', 'metrics', 'square'].includes(route) ? route : 'practice';
+  if (page !== 'practice') {
+    showWelcomeControl = false;
+    stopWelcomeSong();
+  }
   if (!profile && route !== 'profile') history.replaceState(null, '', '#profile');
   protectedLinks.forEach(link => { link.hidden = !profile; });
   document.querySelector('.brand').href = profile ? '#practice' : '#profile';
@@ -554,6 +607,8 @@ for (const player of [music, narration]) {
   for (const event of ['play', 'pause', 'ended']) player.element.addEventListener(event, () => updateAudioButton(player));
 }
 window.addEventListener('pagehide', stopPracticeAudio);
+window.addEventListener('pagehide', stopWelcomeSong);
+for (const event of ['play', 'pause']) welcomeSong.addEventListener(event, updateWelcomeButton);
 window.addEventListener('hashchange', () => navigate());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && store.reminder) void store.reminder('visit').catch(() => {});

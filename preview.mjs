@@ -59,6 +59,7 @@ const assets = new Map([
   ['/practices.js', ['practices.js', 'text/javascript']],
   ['/storage.js', ['storage.js', 'text/javascript']],
   ['/audio/evening-music.mp3', ['audio/evening-music.mp3', 'audio/mpeg']],
+  ['/audio/welcome-song.mp3', ['audio/welcome-song.mp3', 'audio/mpeg']],
 ]);
 
 for (const [, , clip] of [...eveningSteps, dayOpening, ...breathingSteps]) {

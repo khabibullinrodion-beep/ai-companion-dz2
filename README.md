@@ -2,7 +2,7 @@
 
 Учебный MVP для взрослых, которым сложно переключиться перед сном. В ДЗ №1 команда предложила короткие вечерние практики и отметку субъективной полезности. В этом MVP проверяем, может ли пользователь выбрать повод, пройти одну практику и найти сохранённую запись.
 
-[Работающий продукт](https://khabibullinrodion-beep.github.io/ai-companion-dz2/) · [Панель метрик](https://khabibullinrodion-beep.github.io/ai-companion-dz2/#metrics) · [История версий](https://github.com/khabibullinrodion-beep/ai-companion-dz2/commits/main/)
+[Работающий продукт](https://khabibullinrodion-beep.github.io/application-WellTech/) · [Панель метрик](https://khabibullinrodion-beep.github.io/application-WellTech/#metrics) · [История версий](https://github.com/khabibullinrodion-beep/application-WellTech/commits/main/)
 
 ## Сценарий
 

@@ -1,6 +1,6 @@
 const REMINDER_PROJECT_URL = 'https://bvbjmytzmtgfihmnbhjo.supabase.co';
 const REMINDER_PUBLISHABLE_KEY = 'sb_publishable_ZsA5-OPKYaoNWm9s9ExdJw_stKddbc5';
-const REMINDER_APP_URL = 'https://khabibullinrodion-beep.github.io/ai-companion-dz2/';
+const REMINDER_APP_URL = 'https://khabibullinrodion-beep.github.io/application-WellTech/';
 
 function runPersonalReminders() {
   const lock = LockService.getScriptLock();
